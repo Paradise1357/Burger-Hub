@@ -22,7 +22,9 @@ export default function Contact() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(form),
       });
-      const data = await res.json();
+      const text = await res.text();
+      let data: Record<string, string> = {};
+      try { data = JSON.parse(text); } catch { throw new Error("Server error. Please try again."); }
       if (!res.ok) throw new Error(data.error || "Something went wrong");
       setReservationId(data.id);
       setEmailStatus(data.emailStatus);

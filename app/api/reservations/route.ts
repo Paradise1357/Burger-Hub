@@ -1,42 +1,66 @@
 import { NextRequest, NextResponse } from "next/server";
-import fs from "fs";
-import path from "path";
 import { Reservation } from "@/app/types";
 
-const DB = path.join(process.cwd(), "data", "reservations.json");
-
-function readDB(): Reservation[] {
-  try {
-    return JSON.parse(fs.readFileSync(DB, "utf-8"));
-  } catch {
-    return [];
-  }
-}
-
-function writeDB(data: Reservation[]) {
-  fs.writeFileSync(DB, JSON.stringify(data, null, 2));
+function getRedis() {
+  const url = process.env.UPSTASH_REDIS_REST_URL;
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+  if (!url || !token) return null;
+  const { Redis } = require("@upstash/redis");
+  return new Redis({ url, token });
 }
 
 export async function GET(req: NextRequest) {
-  const auth = req.headers.get("x-admin-password");
-  if (auth !== process.env.ADMIN_PASSWORD) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  try {
+    const auth = req.headers.get("x-admin-password");
+    if (auth !== process.env.ADMIN_PASSWORD) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const redis = getRedis();
+    if (!redis) {
+      return NextResponse.json([]);
+    }
+
+    const raw = await redis.lrange("reservations", 0, -1);
+    const reservations: Reservation[] = raw.map((r: unknown) =>
+      typeof r === "string" ? JSON.parse(r) : r
+    );
+
+    return NextResponse.json(reservations);
+  } catch (err) {
+    console.error("GET reservations error:", err);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
-  return NextResponse.json(readDB());
 }
 
 export async function PATCH(req: NextRequest) {
-  const auth = req.headers.get("x-admin-password");
-  if (auth !== process.env.ADMIN_PASSWORD) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  try {
+    const auth = req.headers.get("x-admin-password");
+    if (auth !== process.env.ADMIN_PASSWORD) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const { id, status } = await req.json();
+
+    const redis = getRedis();
+    if (!redis) {
+      return NextResponse.json({ error: "Database not configured" }, { status: 503 });
+    }
+
+    const raw = await redis.lrange("reservations", 0, -1);
+    const reservations: Reservation[] = raw.map((r: unknown) =>
+      typeof r === "string" ? JSON.parse(r) : r
+    );
+
+    const idx = reservations.findIndex((r) => r.id === id);
+    if (idx === -1) return NextResponse.json({ error: "Not found" }, { status: 404 });
+
+    reservations[idx].status = status;
+    await redis.lset("reservations", idx, JSON.stringify(reservations[idx]));
+
+    return NextResponse.json(reservations[idx]);
+  } catch (err) {
+    console.error("PATCH reservations error:", err);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
-
-  const { id, status } = await req.json();
-  const all = readDB();
-  const idx = all.findIndex((r) => r.id === id);
-  if (idx === -1) return NextResponse.json({ error: "Not found" }, { status: 404 });
-
-  all[idx].status = status;
-  writeDB(all);
-  return NextResponse.json(all[idx]);
 }
