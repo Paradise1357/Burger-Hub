@@ -1,0 +1,26 @@
+[
+  {
+    "id": "RES-1783956565020",
+    "name": "Prasad Ulemale",
+    "email": "ppulemale@gmail.com",
+    "phone": "+919766967809",
+    "date": "2026-07-15",
+    "time": "5:00 PM",
+    "guests": "6",
+    "message": "",
+    "status": "confirmed",
+    "createdAt": "2026-07-13T15:29:25.020Z"
+  },
+  {
+    "id": "RES-1783956324012",
+    "name": "Prasad Ulemale",
+    "email": "ppulemale@gmail.com",
+    "phone": "+919766967809",
+    "date": "2026-07-14",
+    "time": "11:00 AM",
+    "guests": "2",
+    "message": "",
+    "status": "cancelled",
+    "createdAt": "2026-07-13T15:25:24.012Z"
+  }
+]
